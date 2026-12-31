@@ -3,14 +3,19 @@ on: [push, workflow_dispatch]
 jobs:
   vst3:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build --config Release
+      - run: cmake --build build --config Release --parallel
       - uses: actions/upload-artifact@v4
         with:
-          name: RekaChannel-${{ matrix.os }}
-          path: build/RekaChannel_artefacts/Release/VST3/
+          name: RekaEQ-${{ matrix.os }}
+          path: build/RekaEQ_artefacts/Release/VST3/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RekaImager-${{ matrix.os }}
+          path: build/RekaImager_artefacts/Release/VST3/
