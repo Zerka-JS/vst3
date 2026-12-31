@@ -51,9 +51,9 @@ struct Plugin : AudioProcessor {
         hi.process(ctx); mi.process(ctx); lo.process(ctx);
         meter.process(buffer, getTotalNumOutputChannels());
     }
-    AudioProcessorEditor* createEditor() override { return new ui::Editor(*this, state, meter); }
+    AudioProcessorEditor* createEditor() override { return new ui::ScaledEditor(*this, state, std::make_unique<ui::Panel>(state, meter)); }
     bool hasEditor() const override { return true; }
-    const String getName() const override { return "Reka Channel"; }
+    const String getName() const override { return "Reka EQ"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0; }
