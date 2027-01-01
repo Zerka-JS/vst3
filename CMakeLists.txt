@@ -14,6 +14,7 @@ function(reka_plugin target name code source)
         PLUGIN_MANUFACTURER_CODE Reka PLUGIN_CODE ${code} FORMATS VST3 ${ARGN})
     target_sources(${target} PRIVATE ${source})
     target_compile_definitions(${target} PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+    target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
     target_link_libraries(${target} PRIVATE RekaAssets juce::juce_audio_utils juce::juce_dsp
         PUBLIC juce::juce_recommended_config_flags)
 endfunction()
@@ -21,7 +22,11 @@ endfunction()
 reka_plugin(RekaEQ "Reka EQ" Rkch EQ/Plugin.cpp) # was called Reka Channel
 reka_plugin(RekaImager "Reka Imager" Rkim Imager/Plugin.cpp VST3_CATEGORIES Fx Spatial)
 reka_plugin(RekaHaas "Reka Haas" Rkhs Haas/Plugin.cpp VST3_CATEGORIES Fx Spatial)
-juce_add_binary_data(HaasAssets HEADER_NAME HaasData.h NAMESPACE HaasData SOURCES
+
+# Typeface and graphics of the modern windows
+juce_add_binary_data(ModernAssets HEADER_NAME ModernData.h NAMESPACE ModernData SOURCES
     Assets/Fonts/HankenGrotesk-Light.ttf
     Assets/Fonts/HankenGrotesk-Medium.ttf)
-target_link_libraries(RekaHaas PRIVATE HaasAssets juce::juce_opengl)
+foreach(target RekaImager RekaHaas)
+    target_link_libraries(${target} PRIVATE ModernAssets juce::juce_opengl)
+endforeach()

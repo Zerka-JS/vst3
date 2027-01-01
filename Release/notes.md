@@ -1,7 +1,7 @@
 Trois plugins VST3 pour Windows et Mac, réunis dans un seul pack.
 
 - **Reka EQ** : gain, égaliseur 3 bandes, PAD, coupe-bas et VU-mètre à aiguille.
-- **Reka Imager** : largeur stéréo sur 4 bandes, oscilloscope stéréo, corrélation et balance.
+- **Reka Imager** : largeur stéréo sur 4 bandes, image stéréo en direct et contrôle en mono.
 - **Reka Haas** : élargit un son en retardant un côté de 0 à 40 ms, avec les basses gardées au centre.
 
 ### Installation

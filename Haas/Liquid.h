@@ -1,5 +1,5 @@
 #pragma once
-#include <juce_opengl/juce_opengl.h>
+#include "../Common/Shader.h"
 
 // What the audio thread tells the picture.
 struct Loudness {
@@ -23,31 +23,15 @@ public:
     }
 
     void create(OpenGLContext& context) {
-        using namespace ::juce::gl;
-        auto p = std::make_unique<OpenGLShaderProgram>(context);
-        if (p->addVertexShader(OpenGLHelpers::translateVertexShaderToV3("attribute vec2 corner; void main() { gl_Position = vec4(corner, 0.0, 1.0); }"))
-            && p->addFragmentShader(OpenGLHelpers::translateFragmentShaderToV3(getShader())) && p->link())
-            program = std::move(p);
-        else
-            DBG(p->getLastError());
-        const float corners[] = {-1, -1, 3, -1, -1, 3}; // one triangle that covers the window
-        context.extensions.glGenBuffers(1, &buffer);
-        context.extensions.glBindBuffer(GL_ARRAY_BUFFER, buffer);
-        context.extensions.glBufferData(GL_ARRAY_BUFFER, sizeof(corners), corners, GL_STATIC_DRAW);
-        context.extensions.glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glGenTextures(1, &texture);
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glBindTexture(GL_TEXTURE_2D, 0);
+        program = makeProgram(context, everywhere, getShader());
+        vertices.create(context);
+        texture.create();
     }
 
     void destroy(OpenGLContext& context) {
         program.reset();
-        context.extensions.glDeleteBuffers(1, &buffer);
-        ::juce::gl::glDeleteTextures(1, &texture);
+        vertices.destroy(context);
+        texture.destroy();
     }
 
     void render(OpenGLContext& context, int width, int height, Controls c, Place place) {
@@ -57,13 +41,8 @@ public:
         advance(c);
         if (program == nullptr) return; // no shaders on this machine: the controls still work on black
 
-        std::array<uint8, history * 4> pixels{};
-        for (size_t i = 0; i < history; ++i)
-            for (size_t k = 0; k < 4; ++k) pixels[i * 4 + k] = emitted[i];
         glDisable(GL_BLEND);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, history, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        texture.load(0, history, 1, emitted.data());
 
         program->use();
         const float w = (float) width, h = (float) height, unit = jmin(w * 0.76f, h * 1.05f);
@@ -78,13 +57,7 @@ public:
         set("cy", 1.0f - place.centreY);
         set("puck", (place.puckX - 0.5f) * w / unit, place.puckRadius * w / unit);
 
-        context.extensions.glBindBuffer(GL_ARRAY_BUFFER, buffer);
-        const auto corner = (GLuint) context.extensions.glGetAttribLocation(program->getProgramID(), "corner");
-        context.extensions.glEnableVertexAttribArray(corner);
-        context.extensions.glVertexAttribPointer(corner, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        context.extensions.glDisableVertexAttribArray(corner);
-        context.extensions.glBindBuffer(GL_ARRAY_BUFFER, 0);
+        vertices.drawEverywhere(context, *program);
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 
@@ -93,7 +66,8 @@ private:
     static constexpr float slowMotion = 1.3f;
     const Loudness& loudness;
     std::unique_ptr<OpenGLShaderProgram> program;
-    GLuint buffer = 0, texture = 0;
+    Vertices vertices;
+    GreyTexture texture;
     std::array<uint8, history> emitted{}; // newest first
     int64 tick = 0;
     uint32 lastBlock = 0;
