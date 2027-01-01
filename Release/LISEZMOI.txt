@@ -1,0 +1,19 @@
+REKA PACK 2.0.0
+Trois plugins VST3 : Reka EQ, Reka Imager, Reka Haas
+
+WINDOWS
+1. Copie les trois fichiers .vst3 dans ce dossier, et remplace les anciens :
+   C:\Program Files\Common Files\VST3
+2. Supprime "Reka Channel.vst3" s'il y est encore : Reka EQ le remplace.
+3. Relance un scan des plugins dans ton logiciel de musique.
+
+MAC
+1. Copie les trois fichiers .vst3 dans ce dossier, et remplace les anciens :
+   /Library/Audio/Plug-Ins/VST3
+2. Les plugins ne sont pas signés par Apple. Si macOS les bloque, ouvre le
+   Terminal et colle cette ligne :
+   sudo xattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/VST3/Reka EQ.vst3" "/Library/Audio/Plug-Ins/VST3/Reka Imager.vst3" "/Library/Audio/Plug-Ins/VST3/Reka Haas.vst3"
+3. Relance un scan des plugins dans ton logiciel de musique.
+
+Code source : https://github.com/Zerka-JS/vst3
+Les licences des polices sont dans le dossier Licences.

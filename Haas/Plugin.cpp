@@ -12,7 +12,6 @@ static APVTS::ParameterLayout layout() {
     l.add(std::make_unique<AudioParameterFloat>(ParameterID{"bass", 1}, "Bass", bass, 120.0f, "Hz"));
     l.add(std::make_unique<AudioParameterFloat>(ParameterID{"level", 1}, "Late Side Level", NormalisableRange<float>(-12, 12, 0.1f), 0.0f, "dB"));
     l.add(std::make_unique<AudioParameterBool>(ParameterID{"mono", 1}, "Mono", false));
-    l.add(std::make_unique<AudioParameterBool>(ParameterID{"on", 1}, "Effect", true));
     return l;
 }
 
@@ -24,7 +23,7 @@ struct Plugin : AudioProcessor {
     Plugin() : AudioProcessor(BusesProperties().withInput("In", AudioChannelSet::stereo())
                                                .withOutput("Out", AudioChannelSet::stereo())) {}
     Haas::Settings settings() const {
-        return {time->load(), bass->load(), level->load(), mono->load() > 0.5f, on->load() > 0.5f};
+        return {time->load(), bass->load(), level->load(), mono->load() > 0.5f};
     }
     // A mono track may open into stereo: that is where the effect is most useful.
     bool isBusesLayoutSupported(const BusesLayout& b) const override {
@@ -68,7 +67,7 @@ struct Plugin : AudioProcessor {
 
 private:
     std::atomic<float>*time = state.getRawParameterValue("time"), *bass = state.getRawParameterValue("bass"),
-        *level = state.getRawParameterValue("level"), *mono = state.getRawParameterValue("mono"), *on = state.getRawParameterValue("on");
+        *level = state.getRawParameterValue("level"), *mono = state.getRawParameterValue("mono");
     float power = 0, window = 0;
 };
 AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Plugin(); }

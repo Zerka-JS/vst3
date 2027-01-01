@@ -66,7 +66,7 @@ struct Plugin : AudioProcessor {
         imager.process(buffer.getWritePointer(0), buffer.getWritePointer(1), buffer.getNumSamples());
         feed.push(buffer.getReadPointer(0), buffer.getReadPointer(1), buffer.getNumSamples());
     }
-    AudioProcessorEditor* createEditor() override { return new ui::ScaledEditor(*this, state, std::make_unique<ui::Panel>(state, feed)); }
+    AudioProcessorEditor* createEditor() override { return new ui::ImagerEditor(*this, state, feed); }
     bool hasEditor() const override { return true; }
     const String getName() const override { return "Reka Imager"; }
     bool acceptsMidi() const override { return false; }

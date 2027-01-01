@@ -11,7 +11,7 @@ public:
         float time = 0;   // ms; positive: the right side is heard first, the left one is late
         float bass = 120; // Hz
         float level = 0;  // dB, on the late side
-        bool mono = false, on = true;
+        bool mono = false;
     };
 
     void prepare(double rate, int block, const Settings& s) {
@@ -25,7 +25,7 @@ public:
             side.fade = 1;
         }
         write = 0;
-        for (auto* v : {&wet, &cross}) v->reset(rate, 0.02);
+        cross.reset(rate, 0.02);
         update(s);
         cutoff = targetCutoff;
         split.setCutoffFrequency(cutoff);
@@ -33,7 +33,7 @@ public:
             side.from = side.to = side.wanted;
             side.gain.setCurrentAndTargetValue(side.gain.getTargetValue());
         }
-        for (auto* v : {&wet, &cross}) v->setCurrentAndTargetValue(v->getTargetValue());
+        cross.setCurrentAndTargetValue(cross.getTargetValue());
     }
 
     void update(const Settings& s) {
@@ -43,7 +43,6 @@ public:
             sides[i].gain.setTargetValue(late > 0 ? juce::Decibels::decibelsToGain(s.level) : 1.0f);
         }
         targetCutoff = s.bass;
-        wet.setTargetValue(s.on ? 1.0f : 0.0f);
         cross.setTargetValue(s.mono ? 0.5f : 0.0f);
     }
 
@@ -56,7 +55,6 @@ public:
                 if (std::abs(cutoff - targetCutoff) < 0.05f) cutoff = targetCutoff;
                 split.setCutoffFrequency(cutoff);
             }
-            const float amount = wet.getNextValue();
             float out[2];
             for (int i = 0; i < 2; ++i) {
                 auto& side = sides[i];
@@ -75,7 +73,7 @@ public:
                     late = late * side.fade + read(side, side.from) * (1 - side.fade);
                     side.fade = juce::jmin(1.0f, side.fade + step);
                 }
-                out[i] = in + (low + late * side.gain.getNextValue() - in) * amount;
+                out[i] = low + late * side.gain.getNextValue();
             }
             write = (write + 1) & (size - 1);
             const float c = cross.getNextValue();
@@ -93,7 +91,7 @@ private:
     };
     Side sides[2];
     juce::dsp::LinkwitzRileyFilter<float> split;
-    juce::SmoothedValue<float> wet, cross;
+    juce::SmoothedValue<float> cross;
     double sampleRate = 44100;
     float cutoff = 120, targetCutoff = 120;
     int size = 2, write = 0;
