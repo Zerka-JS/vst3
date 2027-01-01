@@ -48,7 +48,7 @@ public:
         const auto move = AffineTransform::translation((float) getWidth() * 0.5f - 12, 8);
         if (on && ! solid) {
             g.setColour(Colours::white.withAlpha(0.09f));
-            g.fillRoundedRectangle(getLocalBounds().toFloat(), 14);
+            g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(3, 0), 14);
         }
         g.setColour(on || over ? Colours::white : dim);
         if (on && solid) g.fillPath(shape, move);
