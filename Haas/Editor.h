@@ -5,22 +5,6 @@
 
 // Window of Reka Haas: the liquid surface fills it, the controls are drawn over the top.
 namespace ui {
-class Switch : public Button {
-public:
-    explicit Switch(const String& label) : Button(label) {}
-    void paintButton(Graphics& g, bool, bool) override {
-        const auto track = Rectangle<float>(44, 26).withCentre({(float) getWidth() - 22, (float) getHeight() * 0.5f});
-        const bool on = getToggleState();
-        g.setColour(white);
-        g.setFont(sans(16));
-        g.drawText(getName(), getLocalBounds().withTrimmedRight(54), Justification::centredRight, false);
-        g.setColour(Colours::white.withAlpha(on ? 1.0f : 0.17f));
-        g.fillRoundedRectangle(track, 13);
-        g.setColour(on ? Colour(0xff0b0e11) : Colours::white);
-        g.fillEllipse(Rectangle<float>(20, 20).withCentre({on ? track.getRight() - 13 : track.getX() + 13, track.getCentreY()}));
-    }
-};
-
 class Panel : public Component, private Timer {
 public:
     static constexpr int panelW = 860, panelH = 650;
@@ -30,18 +14,16 @@ public:
 
     explicit Panel(APVTS& state)
         : timeLink(*state.getParameter("time"), [this](float v) { time = v; repaint(); }) {
-        for (auto* c : std::initializer_list<Component*>{&bass, &level, &swap, &mono, &centre, &effect}) {
+        for (auto* c : std::initializer_list<Component*>{&bass, &level, &swap, &mono, &centre}) {
             addAndMakeVisible(c);
             c->setMouseCursor(MouseCursor::PointingHandCursor);
         }
-        effect.setBounds(716, 20, 120, 44);
         bass.setBounds(116, 486, 301, 70);
         level.setBounds(443, 486, 301, 70);
         swap.setBounds(230, 564, 100, 64);
         mono.setBounds(380, 564, 100, 64);
         centre.setBounds(530, 564, 100, 64);
-        for (auto* b : std::initializer_list<Button*>{&mono, &effect}) b->setClickingTogglesState(true);
-        effect.onStateChange = [this] { repaint(); };
+        mono.setClickingTogglesState(true);
         swap.onClick = [this] { moveTo(-time); };
         centre.onClick = [this] { moveTo(0); };
         bass.setDoubleClickReturnValue(true, 120.0);
@@ -49,7 +31,6 @@ public:
         bassLink = std::make_unique<APVTS::SliderAttachment>(state, "bass", bass);
         levelLink = std::make_unique<APVTS::SliderAttachment>(state, "level", level);
         monoLink = std::make_unique<APVTS::ButtonAttachment>(state, "mono", mono);
-        effectLink = std::make_unique<APVTS::ButtonAttachment>(state, "on", effect);
         timeLink.sendInitialUpdate();
         setMouseCursor(MouseCursor::LeftRightResizeCursor);
         setSize(panelW, panelH);
@@ -57,14 +38,12 @@ public:
     }
 
     void paint(Graphics& g) override {
-        const bool on = effect.getToggleState();
         g.setColour(white);
         g.setFont(sans(17));
         g.drawText("Reka Haas", 24, 20, 200, 44, Justification::centredLeft, false);
-        drawFigures(g, String(on ? std::abs(time) : 0.0f, 1));
+        drawFigures(g, String(std::abs(time), 1));
         g.setFont(sans(18));
-        centred(g, ! on ? utf8("Effet coup\xc3\xa9, son d\xe2\x80\x99origine")
-                   : time > 0 ? String("La droite arrive en premier")
+        centred(g, time > 0 ? String("La droite arrive en premier")
                    : time < 0 ? String("La gauche arrive en premier")
                               : utf8("Les deux c\xc3\xb4t\xc3\xa9s arrivent ensemble"), panelW * 0.5f, 211);
         g.setFont(sans(15));
@@ -114,10 +93,9 @@ private:
         return (v > 0.049 ? String("+") : v < -0.049 ? utf8("\xe2\x88\x92") : String()) + String(std::abs(v), 1) + " dB"; }};
     Key swap{"Inverser", "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"}, mono{"Mono", "M4.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0"},
         centre{"Centrer", "M12 4v16M4 12h4M16 12h4"};
-    Switch effect{"Effet"};
     ParameterAttachment timeLink;
     std::unique_ptr<APVTS::SliderAttachment> bassLink, levelLink;
-    std::unique_ptr<APVTS::ButtonAttachment> monoLink, effectLink;
+    std::unique_ptr<APVTS::ButtonAttachment> monoLink;
 
     void moveTo(float v) { timeLink.setValueAsCompleteGesture(v); }
     void timerCallback() override { stopTimer(); repaint(); } // the hint has been read
@@ -150,7 +128,7 @@ public:
     HaasEditor(AudioProcessor& p, APVTS& s, const Loudness& loudness)
         : ScaledEditor(p, s, std::make_unique<Panel>(s)), liquid(loudness),
           time(*s.getRawParameterValue("time")), level(*s.getRawParameterValue("level")),
-          mono(*s.getRawParameterValue("mono")), on(*s.getRawParameterValue("on")) {
+          mono(*s.getRawParameterValue("mono")) {
         context.setRenderer(this);
         context.setContinuousRepainting(true);
         context.attachTo(*this);
@@ -160,7 +138,7 @@ public:
 
 private:
     Liquid liquid;
-    const std::atomic<float>&time, &level, &mono, &on;
+    const std::atomic<float>&time, &level, &mono;
     OpenGLContext context;
 
     void newOpenGLContextCreated() override { liquid.create(context); }
@@ -170,7 +148,7 @@ private:
         const Liquid::Place place{Panel::railY / Panel::panelH, Panel::railWidth / Panel::panelW,
                                   Panel::puckX(time) / Panel::panelW, Panel::puckRadius / Panel::panelW};
         liquid.render(context, roundToInt(scale * getWidth()), roundToInt(scale * getHeight()),
-                      {time, level, mono > 0.5f, on > 0.5f}, place);
+                      {time, level, mono > 0.5f}, place);
     }
 };
 }

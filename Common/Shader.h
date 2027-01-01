@@ -15,7 +15,8 @@ inline std::unique_ptr<OpenGLShaderProgram> makeProgram(OpenGLContext& context, 
 }
 
 // Grey levels sampled with interpolation and no wrapping. The shader reads 8-bit levels from r, and
-// 16-bit ones, needed where light follows the slope, as dot(rg, vec2(65280.0, 255.0) / 65535.0).
+// 16-bit ones, needed where light follows the slope, as dot(rg, vec2(65280.0, 255.0) / 65535.0). Those
+// must be read at the centre of a texel: graphics cards interpolate in 8 bits.
 class GreyTexture {
 public:
     void create() {

@@ -51,7 +51,7 @@ public:
         glDisable(GL_BLEND);
         glass->use();
         cloud.load(0, Picture::cloudW, Picture::cloudH, frame.cloud.data());
-        spectrum.load(1, Picture::bins, Picture::history, frame.spectrum.data());
+        spectrum.load(1, Spectrum::bins, Spectrum::history, frame.spectrum.data());
         glass->setUniform("cloud", (GLint) 0);
         glass->setUniform("spec", (GLint) 1);
         glass->setUniform("c", x, y);
@@ -126,13 +126,21 @@ private:
         }
         float line(float distance) { return exp(-pow(distance, 2.0)); }
 
-        float cloudAt(vec2 texel) { return dot(texture2D(cloud, texel / vec2(160.0, 84.0)).rg, vec2(65280.0, 255.0) / 65535.0); }
-        // a cubic spline through the cloud, so that the light shows no trace of its grid
-        float height(vec2 p) {
+        float cloudAt(vec2 texel) { return dot(texture2D(cloud, (texel + 0.5) / vec2(160.0, 84.0)).rg, vec2(65280.0, 255.0) / 65535.0); }
+        // A cubic spline through the cloud, so that the light shows no trace of its grid: the slope and the height.
+        vec4 weights(float f) { return vec4((1.0 - f) * (1.0 - f) * (1.0 - f), 4.0 - 6.0 * f * f + 3.0 * f * f * f, 1.0 + 3.0 * f + 3.0 * f * f - 3.0 * f * f * f, f * f * f) / 6.0; }
+        vec4 slopes(float f) { return vec4(-(1.0 - f) * (1.0 - f), 3.0 * f * f - 4.0 * f, 1.0 + 2.0 * f - 3.0 * f * f, f * f) * 0.5; }
+        vec3 height(vec2 p) {
             vec2 t = vec2((p.x / 1.06 + 1.0) * 79.5, p.y / 1.06 * 81.0 + 1.0), i = floor(t), f = t - i;
-            vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0;
-            vec2 g0 = w0 + w1, g1 = 1.0 - g0, a = i - 0.5 + w1 / g0, b = i + 1.5 + w3 / g1;
-            return g0.y * (g0.x * cloudAt(a) + g1.x * cloudAt(vec2(b.x, a.y))) + g1.y * (g0.x * cloudAt(vec2(a.x, b.y)) + g1.x * cloudAt(b));
+            vec4 wx = weights(f.x), wy = weights(f.y), sx = slopes(f.x), sy = slopes(f.y);
+            vec3 sum = vec3(0.0);
+            for (int k = 0; k < 4; k++) {
+                float j = i.y + float(k) - 1.0;
+                vec4 row = vec4(cloudAt(vec2(i.x - 1.0, j)), cloudAt(vec2(i.x, j)), cloudAt(vec2(i.x + 1.0, j)), cloudAt(vec2(i.x + 2.0, j)));
+                vec4 pick = k == 0 ? vec4(1.0, 0.0, 0.0, 0.0) : k == 1 ? vec4(0.0, 1.0, 0.0, 0.0) : k == 2 ? vec4(0.0, 0.0, 1.0, 0.0) : vec4(0.0, 0.0, 0.0, 1.0);
+                sum += vec3(dot(row, sx) * dot(wy, pick), dot(row, wx) * dot(sy, pick), dot(row, wx) * dot(wy, pick));
+            }
+            return sum * vec3(79.5 / 1.06, 81.0 / 1.06, 1.0);
         }
         float energy(float x, float age) {
             float e = texture2D(spec, vec2(x, (age + 0.5) / 24.0)).r * 0.125;
@@ -146,8 +154,9 @@ private:
             float r = length(m), angle = atan(m.x, max(m.y, 0.0005)), px = 1.0 / R, thin = unit / R;
             float edge = xy > 0.5 ? (abs(m.x) + abs(m.y - 0.5) - 0.5) * 0.7071 : r - 1.0;
             vec3 hue = mix(ice, ember, smoothstep(-0.7, 0.7, m.x));
-            float inside = 1.0 - smoothstep(-px, px, edge), h = height(m), q = 0.012;
-            vec2 slope = vec2(height(m + vec2(q, 0.0)) - height(m - vec2(q, 0.0)), height(m + vec2(0.0, q)) - height(m - vec2(0.0, q))) / (2.0 * q);
+            float inside = 1.0 - smoothstep(-px, px, edge), h = 0.0;
+            vec2 slope = vec2(0.0);
+            if (inside > 0.0) { vec3 s = height(m); slope = s.xy; h = s.z; }
             float rim = clamp(1.0 + edge / 0.022, 0.0, 1.0);
             vec2 outward = xy > 0.5 ? vec2(m.x < 0.0 ? -0.7071 : 0.7071, m.y < 0.5 ? -0.7071 : 0.7071) : m / max(r, 0.001);
             vec3 n = normalize(vec3(-slope * 0.34 + outward * rim * rim * 0.85, 1.0)), v = normalize(vec3(-p * 0.4, 1.3));

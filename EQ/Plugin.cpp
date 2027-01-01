@@ -20,7 +20,7 @@ struct Plugin : AudioProcessor {
     APVTS state{*this, nullptr, "state", layout()};
     Filter hp, hi, mi, lo;
     dsp::Gain<float> gain;
-    LevelMeter meter;
+    Feed feed;
     double sr = 44100;
 
     Plugin() : AudioProcessor(BusesProperties().withInput("In", AudioChannelSet::stereo())
@@ -28,10 +28,10 @@ struct Plugin : AudioProcessor {
     float val(const char* id) { return state.getRawParameterValue(id)->load(); }
     void update() {
         auto db = [](float d) { return Decibels::decibelsToGain(d); };
-        *hp.state = Coefs::makeHighPass(sr, 80.0f);
-        *hi.state = Coefs::makeHighShelf(sr, 8000.0f, 0.707f, db(val("high")));
-        *mi.state = Coefs::makePeakFilter(sr, 1000.0f, 0.8f, db(val("mid")));
-        *lo.state = Coefs::makeLowShelf(sr, 100.0f, 0.707f, db(val("low")));
+        *hp.state = Coefs::makeHighPass(sr, Response::cutAt);
+        *hi.state = Coefs::makeHighShelf(sr, Response::highAt, Response::shelfQ, db(val("high")));
+        *mi.state = Coefs::makePeakFilter(sr, Response::midAt, Response::midQ, db(val("mid")));
+        *lo.state = Coefs::makeLowShelf(sr, Response::lowAt, Response::shelfQ, db(val("low")));
         gain.setGainDecibels(val("gain") - (val("pad") > 0.5f ? 20.0f : 0.0f));
     }
     void prepareToPlay(double rate, int block) override {
@@ -39,7 +39,7 @@ struct Plugin : AudioProcessor {
         dsp::ProcessSpec spec{rate, (uint32) block, (uint32) getTotalNumOutputChannels()};
         for (auto* f : {&hp, &hi, &mi, &lo}) f->prepare(spec);
         gain.setRampDurationSeconds(0.02); gain.prepare(spec);
-        meter.prepare(rate);
+        feed.sampleRate = rate;
     }
     void releaseResources() override {}
     void processBlock(AudioBuffer<float>& buffer, MidiBuffer&) override {
@@ -49,9 +49,10 @@ struct Plugin : AudioProcessor {
         gain.process(ctx);
         if (val("hpf") > 0.5f) hp.process(ctx);
         hi.process(ctx); mi.process(ctx); lo.process(ctx);
-        meter.process(buffer, getTotalNumOutputChannels());
+        const int channels = jmin(buffer.getNumChannels(), getTotalNumOutputChannels());
+        if (channels > 0) feed.push(buffer.getReadPointer(0), buffer.getReadPointer(channels > 1 ? 1 : 0), buffer.getNumSamples());
     }
-    AudioProcessorEditor* createEditor() override { return new ui::ScaledEditor(*this, state, std::make_unique<ui::Panel>(state, meter)); }
+    AudioProcessorEditor* createEditor() override { return new ui::EqEditor(*this, state, feed); }
     bool hasEditor() const override { return true; }
     const String getName() const override { return "Reka EQ"; }
     bool acceptsMidi() const override { return false; }

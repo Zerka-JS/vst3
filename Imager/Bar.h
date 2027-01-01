@@ -1,7 +1,7 @@
 #pragma once
 #include "../Common/Modern.h"
+#include "../Common/Spectrum.h"
 #include "Imager.h"
-#include "Picture.h"
 
 namespace ui {
 // The frequency bar: everything that is written on it and every gesture. The liquid itself is drawn
@@ -168,8 +168,8 @@ private:
     }
 
     Rectangle<float> getBasin() const { return getLocalBounds().toFloat().reduced(side, 0).withTrimmedTop(above).withTrimmedBottom(below); }
-    float xFor(float f) const { return getBasin().getX() + getBasin().getWidth() * Picture::position(f); }
-    float frequencyAt(float x) const { return Picture::frequency((x - getBasin().getX()) / getBasin().getWidth()); }
+    float xFor(float f) const { return getBasin().getX() + getBasin().getWidth() * Spectrum::position(f); }
+    float frequencyAt(float x) const { return Spectrum::frequency((x - getBasin().getX()) / getBasin().getWidth()); }
     Imager::Splits getSplits() const { return Imager::ordered({split[0].value, split[1].value, split[2].value}); }
 
     int findSplit(Point<float> p) const {

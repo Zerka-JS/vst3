@@ -1,6 +1,6 @@
 #pragma once
+#include "../Common/Feed.h"
 #include "Bar.h"
-#include "Feed.h"
 #include "Learner.h"
 #include "Surface.h"
 
@@ -211,7 +211,7 @@ private:
     void renderOpenGL() override {
         Surface::Controls c;
         const auto f = Imager::ordered({split[0]->load(), split[1]->load(), split[2]->load()});
-        for (size_t i = 0; i < f.size(); ++i) c.split[i] = Picture::position(f[i]);
+        for (size_t i = 0; i < f.size(); ++i) c.split[i] = Spectrum::position(f[i]);
         bool anySolo = false;
         for (auto* v : solo) anySolo |= v->load() > 0.5f;
         for (size_t i = 0; i < width.size(); ++i) {

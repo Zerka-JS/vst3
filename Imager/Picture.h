@@ -1,5 +1,5 @@
 #pragma once
-#include <juce_dsp/juce_dsp.h>
+#include "../Common/Spectrum.h"
 
 // Turns the sound into what the window shows: a cloud of where it sits between left and right, its
 // spectrum over the last half second, and how well it survives in mono. Runs on the message thread;
@@ -7,18 +7,14 @@
 class Picture {
 public:
     enum View { polar, level, lissajous };
-    static constexpr int cloudW = 160, cloudH = 84, bins = 128, history = 24, maxPoints = 4096;
+    static constexpr int cloudW = 160, cloudH = 84, maxPoints = 4096;
     static constexpr float margin = 1.06f; // the cloud reaches a little beyond the scope
-    static constexpr float lowest = 20.0f, octaves = 1000.0f; // the bar runs from 20 Hz to 20 kHz
 
     struct Frame {
         std::array<juce::uint16, cloudW * cloudH> cloud{};
-        std::array<juce::uint8, bins * history> spectrum{}; // newest row first
-        std::vector<float> points;                          // x, y, age
+        Spectrum::Levels spectrum{};
+        std::vector<float> points; // x, y, age
     };
-
-    static float position(float f) { return std::log(f / lowest) / std::log(octaves); } // 0 to 1 along the bar
-    static float frequency(float x) { return lowest * std::pow(octaves, x); }
 
     void setView(View v) {
         view = v;
@@ -26,28 +22,21 @@ public:
     }
     View getView() const { return view; }
 
-    void add(float left, float right) {
-        if (std::isfinite(left) && std::isfinite(right)) waiting.push_back({left, right});
-    }
+    void add(float left, float right) { flow.add(left, right); }
 
-    // 60 times a second. Hosts deliver sound in bursts: it is shown at an even pace.
+    // 60 times a second
     void advance(double rate) {
-        const float pace = (float) rate / 60.0f;
-        const int ready = (int) waiting.size();
-        const int n = juce::jmin(ready, (int) std::ceil(juce::jmax(pace, (float) ready * 0.15f)));
-        starved = n > 0 ? 0 : starved + 1;
+        const auto& sound = flow.next(rate);
         ++tick;
-        measure(n);
+        measure(sound);
         for (auto& c : cloud) c *= 0.9f;
-        spread(n, pace);
+        spread(sound, (float) rate / 60.0f);
         if (view == level) fillLobes();
-        for (int i = 0; i < n; ++i) { past[(size_t) at] = waiting[(size_t) i]; at = (at + 1) % (int) past.size(); }
-        waiting.erase(waiting.begin(), waiting.begin() + n);
-        analyse(rate);
+        spectrum.advance(sound, rate, flow.getStarved() < 8);
         publish();
     }
 
-    bool hasSignal() const { return starved < 30 && leftPower + rightPower > 1.0e-7f; }
+    bool hasSignal() const { return flow.getStarved() < 30 && leftPower + rightPower > 1.0e-7f; }
     float getCorrelation() const { return both / std::sqrt(leftPower * rightPower + 1.0e-12f); }
 
     void getFrame(Frame& copy) const {
@@ -61,40 +50,37 @@ private:
     static constexpr int numLobes = 90, lifetime = 26;
 
     std::atomic<View> view{polar};
-    std::vector<std::array<float, 2>> waiting;
-    std::array<std::array<float, 2>, 16384> past{};
-    int at = 0, starved = 1000, tick = 0;
-    float peak = 0.1f, leftPower = 0, rightPower = 0, both = 0, ceiling = -40;
+    Flow flow;
+    Spectrum spectrum;
+    int tick = 0;
+    float peak = 0.1f, leftPower = 0, rightPower = 0, both = 0;
     Cloud cloud{}, soft{}, spare{};
     std::array<float, numLobes> lobes{}, heard{};
     std::deque<Dot> points;
-    std::array<float, bins> spectrum{}, raw{};
-    std::unique_ptr<juce::dsp::FFT> fft;
-    std::vector<juce::dsp::Complex<float>> in, out;
-    std::vector<float> window, decibels;
     juce::CriticalSection lock;
     Frame frame;
 
-    void measure(int n) {
-        if (n == 0) return;
+    void measure(const std::vector<Flow::Sample>& sound) {
+        if (sound.empty()) return;
+        const auto n = (float) sound.size();
         float a = 0, b = 0, c = 0, top = 0;
-        for (int i = 0; i < n; ++i) {
-            const auto [l, r] = waiting[(size_t) i];
+        for (const auto [l, r] : sound) {
             a += l * l; b += r * r; c += l * r;
             top = juce::jmax(top, std::sqrt(0.5f * (l * l + r * r)));
         }
-        leftPower += (a / (float) n - leftPower) * 0.05f;
-        rightPower += (b / (float) n - rightPower) * 0.05f;
-        both += (c / (float) n - both) * 0.05f;
+        leftPower += (a / n - leftPower) * 0.05f;
+        rightPower += (b / n - rightPower) * 0.05f;
+        both += (c / n - both) * 0.05f;
         peak = juce::jmax(top, peak * 0.996f, 0.01f);
     }
 
-    void spread(int n, float pace) {
+    void spread(const std::vector<Flow::Sample>& sound, float pace) {
         const float weight = 0.13f * 735.0f / pace;
         const int every = juce::jmax(1, juce::roundToInt(pace / 147));
         heard.fill(0);
-        for (int i = 0; i < n; ++i) {
-            const auto [l, r] = waiting[(size_t) i];
+        int i = 0;
+        for (const auto [l, r] : sound) {
+            const bool shown = i++ % every == 0;
             float m = (l + r) * 0.5f, s = (r - l) * 0.5f;
             const float size = std::sqrt(m * m + s * s);
             if (size < 0.00005f) continue; // silence is not a place
@@ -116,7 +102,7 @@ private:
                 y = std::cos(angle) * reach;
             }
             deposit(x, y, weight);
-            if (i % every == 0) points.push_back({x, y, tick});
+            if (shown) points.push_back({x, y, tick});
         }
         while (! points.empty() && (tick - points.front().born >= lifetime || (int) points.size() > maxPoints)) points.pop_front();
     }
@@ -154,47 +140,6 @@ private:
             }
     }
 
-    void analyse(double rate) {
-        const int order = rate > 128000 ? 14 : rate > 64000 ? 13 : 12, size = 1 << order;
-        if (fft == nullptr || fft->getSize() != size) {
-            fft = std::make_unique<juce::dsp::FFT>(order);
-            in.resize((size_t) size); out.resize((size_t) size); window.resize((size_t) size); decibels.resize((size_t) size / 2 + 1);
-            juce::dsp::WindowingFunction<float>::fillWindowingTables(window.data(), (size_t) size, juce::dsp::WindowingFunction<float>::hann, false);
-        }
-        raw.fill(0);
-        if (starved < 8) {
-            // mid and side go through one transform, as its real and imaginary parts
-            for (int i = 0; i < size; ++i) {
-                const auto [l, r] = past[(size_t) ((at - size + i + (int) past.size()) % (int) past.size())];
-                in[(size_t) i] = {0.5f * (l + r) * window[(size_t) i], 0.5f * (l - r) * window[(size_t) i]};
-            }
-            fft->perform(in.data(), out.data(), false);
-            for (int k = 1; k < size / 2; ++k)
-                decibels[(size_t) k] = 10 * std::log10((std::norm(out[(size_t) k]) + std::norm(out[(size_t) (size - k)])) * 4 / ((float) size * (float) size) + 1.0e-20f);
-            decibels[0] = decibels[1];
-            const float bin = (float) rate / (float) size;
-            float top = -200;
-            for (int i = 0; i < bins; ++i) {
-                const float from = frequency((float) i / bins), a = from / bin, b = frequency((float) (i + 1) / bins) / bin;
-                const int first = juce::jmin((int) a, size / 2 - 2);
-                float v = decibels[(size_t) first] + (decibels[(size_t) first + 1] - decibels[(size_t) first]) * juce::jlimit(0.0f, 1.0f, a - (float) first);
-                for (int k = first + 1; (float) k < b && k < size / 2; ++k) v = juce::jmax(v, decibels[(size_t) k]);
-                v += std::log2(from / 1000) * 3.5f; // music falls off towards the top
-                raw[(size_t) i] = v;
-                top = juce::jmax(top, v);
-            }
-            ceiling = juce::jmax(top, ceiling - 0.06f, -75.0f);
-            for (auto& v : raw) v = std::pow(juce::jlimit(0.0f, 1.0f, (v - ceiling + 38) / 38), 1.8f);
-        }
-        for (int i = 0; i < bins; ++i) {
-            const float v = (raw[(size_t) juce::jmax(0, i - 1)] + 2 * raw[(size_t) i] + raw[(size_t) juce::jmin(bins - 1, i + 1)]) * 0.25f;
-            auto& s = spectrum[(size_t) i];
-            s += (v - s) * (v > s ? 0.35f : 0.1f);
-        }
-    }
-
-    static juce::uint8 toByte(float v) { return (juce::uint8) juce::roundToInt(juce::jlimit(0.0f, 1.0f, v) * 255.0f); }
-
     // Blurs the cloud until light can run over it as over a liquid.
     void publish() {
         soft = cloud;
@@ -214,8 +159,7 @@ private:
             const float d = 1 - std::exp(-soft[i] * 1.9f), e = juce::jlimit(0.0f, 1.0f, (d - 0.10f) / 0.34f);
             frame.cloud[i] = (juce::uint16) juce::roundToInt((d * 0.55f + e * e * (3 - 2 * e) * 0.45f) * 65535.0f);
         }
-        std::copy_backward(frame.spectrum.begin(), frame.spectrum.end() - bins, frame.spectrum.end());
-        for (size_t i = 0; i < bins; ++i) frame.spectrum[i] = toByte(spectrum[i]);
+        frame.spectrum = spectrum.getLevels();
         frame.points.clear();
         for (const auto& p : points) frame.points.insert(frame.points.end(), {p.x, p.y, (float) (tick - p.born) / lifetime});
     }

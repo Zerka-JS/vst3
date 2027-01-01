@@ -15,7 +15,7 @@ using namespace juce;
 // away. Everything here runs on the OpenGL thread.
 class Liquid {
 public:
-    struct Controls { float time, level; bool mono, on; };
+    struct Controls { float time, level; bool mono; };
     struct Place { float centreY, railWidth, puckX, puckRadius; }; // in proportion to the window
 
     explicit Liquid(const Loudness& l) : loudness(l) {
@@ -102,9 +102,9 @@ private:
         before = now;
         for (pending += dt * 60; pending >= 1; --pending) emit();
         const float k = 1 - std::exp(-dt * 14);
-        time += ((c.on ? c.time : 0.0f) - time) * k;
+        time += (c.time - time) * k;
         apart += ((c.mono ? 0.0f : 0.5f) - apart) * k * 0.6f;
-        level += ((c.on ? Decibels::decibelsToGain(c.level) : 1.0f) - level) * k;
+        level += (Decibels::decibelsToGain(c.level) - level) * k;
     }
 
     static const char* getShader() {
