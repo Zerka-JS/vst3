@@ -20,3 +20,8 @@ endfunction()
 
 reka_plugin(RekaEQ "Reka EQ" Rkch EQ/Plugin.cpp) # was called Reka Channel
 reka_plugin(RekaImager "Reka Imager" Rkim Imager/Plugin.cpp VST3_CATEGORIES Fx Spatial)
+reka_plugin(RekaHaas "Reka Haas" Rkhs Haas/Plugin.cpp VST3_CATEGORIES Fx Spatial)
+juce_add_binary_data(HaasAssets HEADER_NAME HaasData.h NAMESPACE HaasData SOURCES
+    Assets/Fonts/HankenGrotesk-Light.ttf
+    Assets/Fonts/HankenGrotesk-Medium.ttf)
+target_link_libraries(RekaHaas PRIVATE HaasAssets juce::juce_opengl)

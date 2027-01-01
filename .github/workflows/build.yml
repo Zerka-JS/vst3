@@ -19,3 +19,7 @@ jobs:
         with:
           name: RekaImager-${{ matrix.os }}
           path: build/RekaImager_artefacts/Release/VST3/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RekaHaas-${{ matrix.os }}
+          path: build/RekaHaas_artefacts/Release/VST3/
