@@ -1,12 +1,12 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <BinaryData.h>
+#include "ScaledEditor.h"
 
 // The parts every Reka front panel is built from: enamel, screws, knobs, lamps and needle meters.
 // A panel is laid out in a fixed coordinate space and scaled as a whole (see ScaledEditor).
 namespace ui {
 using namespace juce;
-using APVTS = AudioProcessorValueTreeState;
 
 constexpr float knobStart = MathConstants<float>::pi * 1.25f, knobEnd = MathConstants<float>::pi * 2.75f;
 const Point<float> light{-0.34f, -0.94f}; // every material is lit from the same place, up and slightly left
@@ -516,29 +516,4 @@ inline void drawBrand(Graphics& g, const String& model, Point<float> c) {
     g.setFont(font(13.0f, true, 0.42f));
     centredText(g, model, c + Point<float>(1, 20));
 }
-
-// Window around a panel of fixed proportions. It remembers its width with the session.
-class ScaledEditor : public AudioProcessorEditor {
-public:
-    ScaledEditor(AudioProcessor& p, APVTS& s, std::unique_ptr<Component> content)
-        : AudioProcessorEditor(p), state(s), panel(std::move(content)), panelW(panel->getWidth()), panelH(panel->getHeight()) {
-        // read first: setting the limits below already resizes, which stores a width
-        const int width = jlimit(panelW * 2 / 3, panelW * 2, (int) state.state.getProperty(widthId, panelW));
-        addAndMakeVisible(*panel);
-        setResizable(true, true);
-        getConstrainer()->setFixedAspectRatio((double) panelW / panelH);
-        setResizeLimits(panelW * 2 / 3, panelH * 2 / 3, panelW * 2, panelH * 2);
-        setSize(width, width * panelH / panelW);
-    }
-    void paint(Graphics& g) override { g.fillAll(paintBottom); }
-    void resized() override {
-        panel->setTransform(AffineTransform::scale((float) getWidth() / (float) panelW, (float) getHeight() / (float) panelH));
-        state.state.setProperty(widthId, getWidth(), nullptr); // reopen at the size it was left
-    }
-private:
-    const Identifier widthId{"editorWidth"};
-    APVTS& state;
-    const std::unique_ptr<Component> panel;
-    const int panelW, panelH;
-};
 }
