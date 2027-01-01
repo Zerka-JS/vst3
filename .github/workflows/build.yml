@@ -41,7 +41,7 @@ jobs:
         with:
           name: RekaPack-${{ matrix.os }}
           path: pack/*.zip
-  # Pushing a tag such as v1.0.0 publishes both packs.
+  # A version tag such as v1.0.0, or a release created with one, gets both packs.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: vst3
@@ -55,6 +55,8 @@ jobs:
           pattern: RekaPack-*
           merge-multiple: true
           path: packs
-      - run: gh release create "$GITHUB_REF_NAME" packs/*.zip --title "Reka Pack ${GITHUB_REF_NAME#v}" --notes-file Release/notes.md --verify-tag
+      - run: |
+          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Reka Pack ${GITHUB_REF_NAME#v}" --notes-file Release/notes.md --verify-tag
+          gh release upload "$GITHUB_REF_NAME" packs/*.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}
