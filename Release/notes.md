@@ -1,6 +1,6 @@
 Trois plugins VST3 pour Windows et Mac, réunis dans un seul pack.
 
-**Nouveau dans la 1.1.0** : Reka EQ et Reka Imager ont une toute nouvelle interface, et Reka Haas n'a plus de bouton « Effet » : il est toujours actif. Le son n'a pas changé et tes projets gardent leurs réglages.
+**Nouveau dans la 2.0.0** : Reka EQ et Reka Imager ont une toute nouvelle interface, et Reka Haas n'a plus de bouton « Effet » : il est toujours actif. Le son n'a pas changé et tes projets gardent leurs réglages.
 
 - **Reka EQ** : égaliseur 3 bandes. Le son est un tube liquide que tu courbes en tirant trois ronds. Volume, niveau, coupe-bas et −20 dB.
 - **Reka Imager** : largeur stéréo sur 4 bandes, image stéréo en direct et contrôle en mono.

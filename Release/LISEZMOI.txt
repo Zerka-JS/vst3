@@ -1,4 +1,4 @@
-REKA PACK 1.1.0
+REKA PACK 2.0.0
 Trois plugins VST3 : Reka EQ, Reka Imager, Reka Haas
 
 WINDOWS
