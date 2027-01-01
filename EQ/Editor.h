@@ -159,7 +159,7 @@ public:
         volume.setDoubleClickReturnValue(true, 0.0);
         level.setBounds(443, 540, 301, 62);
         int x = 202;
-        for (auto* k : {&hpf, &pad, &flat}) {
+        for (auto* k : {&pad, &hpf, &flat}) {
             k->setBounds(x, 604, 152, 56);
             x += 152;
         }
@@ -168,7 +168,7 @@ public:
         hpfLink = std::make_unique<APVTS::ButtonAttachment>(s, "hpf", hpf);
         padLink = std::make_unique<APVTS::ButtonAttachment>(s, "pad", pad);
         hpf.onClick = [this] { tell(utf8(hpf.getToggleState() ? "Tout ce qui est sous 80 Hz est coupé." : "Le coupe-bas est arrêté.")); };
-        pad.onClick = [this] { tell(utf8(pad.getToggleState() ? "Le son entre 20 dB moins fort." : "Le son entre à son niveau d’origine.")); };
+        pad.onClick = [this] { tell(utf8(pad.getToggleState() ? "PAD activé : le son entre 20 dB moins fort." : "PAD coupé : le son entre à son niveau d’origine.")); };
         flat.onClick = [this] {
             bands.reset();
             hpf.setToggleState(false, sendNotificationSync);
@@ -198,7 +198,7 @@ private:
     Bands bands;
     LineSlider volume{"Volume", 0.5f, [](double v) { return withSign(v) + " dB"; }};
     LevelBar level;
-    Key hpf{"Coupe-bas", "M4 19c3 0 3.5-12 8-12h8", false}, pad{utf8("−20 dB"), "M12 4v15M6 13l6 6 6-6", false},
+    Key hpf{"Coupe-bas", "M4 19c3 0 3.5-12 8-12h8", false}, pad{utf8("PAD −20 dB"), "M12 4v15M6 13l6 6 6-6", false},
         flat{utf8("À plat"), "M4 12h16M12 4v3M12 17v3", false};
     std::unique_ptr<APVTS::SliderAttachment> volumeLink;
     std::unique_ptr<APVTS::ButtonAttachment> hpfLink, padLink;
