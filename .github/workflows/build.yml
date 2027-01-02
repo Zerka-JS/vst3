@@ -20,11 +20,15 @@ jobs:
         with:
           name: RekaHaas
           path: build/RekaHaas_artefacts/Release/VST3/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RekaCurve
+          path: build/RekaCurve_artefacts/Release/VST3/
       - name: Pack
         shell: bash
         run: |
           mkdir -p "pack/Reka Pack/Licences"
-          for p in EQ Imager Haas; do cp -R "build/Reka${p}_artefacts/Release/VST3/Reka $p.vst3" "pack/Reka Pack/"; done
+          for p in EQ Curve Imager Haas; do cp -R "build/Reka${p}_artefacts/Release/VST3/Reka $p.vst3" "pack/Reka Pack/"; done
           cp Release/LISEZMOI.txt "pack/Reka Pack/"
           cp Assets/Fonts/OFL-*.txt "pack/Reka Pack/Licences/"
           cd pack

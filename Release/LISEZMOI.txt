@@ -1,11 +1,15 @@
-REKA PACK 2.0.0
-Trois plugins VST3 : Reka EQ, Reka Imager, Reka Haas
+REKA PACK 2.1.0
+Quatre plugins VST3 : Reka EQ, Reka Curve, Reka Imager, Reka Haas
 
 INSTALLATION (WINDOWS)
-1. Copie les trois fichiers .vst3 dans ce dossier, et remplace les anciens :
+1. Copie les quatre fichiers .vst3 dans ce dossier, et remplace les anciens :
    C:\Program Files\Common Files\VST3
 2. Supprime "Reka Channel.vst3" s'il y est encore : Reka EQ le remplace.
 3. Relance un scan des plugins dans ton logiciel de musique.
+
+REKA CURVE
+Tire sur le graphique pour ajouter une bande, puis bouge son rond.
+Molette : largeur. Double-clic sur le rond : retirer la bande.
 
 Code source : https://github.com/Zerka-JS/vst3
 Les licences des polices sont dans le dossier Licences.
