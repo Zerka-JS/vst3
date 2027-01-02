@@ -1,0 +1,15 @@
+REKA CURVE 2.1.0
+Un EQ VST3 avec 24 bandes libres
+
+INSTALLATION (WINDOWS)
+1. Copie "Reka Curve.vst3" dans ce dossier :
+   C:\Program Files\Common Files\VST3
+2. Relance un scan des plugins dans ton logiciel de musique.
+
+UTILISATION
+Tire sur le graphique pour ajouter une bande, puis bouge son rond.
+Molette : largeur. Double-clic sur le rond : retirer la bande.
+
+Les autres plugins Reka sont dans le pack complet :
+https://github.com/Zerka-JS/vst3/releases
+Les licences des polices sont dans le dossier Licences.

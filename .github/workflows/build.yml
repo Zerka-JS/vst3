@@ -33,11 +33,16 @@ jobs:
           cp Assets/Fonts/OFL-*.txt "pack/Reka Pack/Licences/"
           cd pack
           7z a -tzip Reka-Pack-Windows.zip "Reka Pack"
+          # the newest plugin is also offered alone
+          mkdir "Reka Curve"
+          cp -R "Reka Pack/Reka Curve.vst3" "Reka Pack/Licences" "Reka Curve/"
+          cp ../Release/LISEZMOI-Curve.txt "Reka Curve/LISEZMOI.txt"
+          7z a -tzip Reka-Curve-Windows.zip "Reka Curve"
       - uses: actions/upload-artifact@v4
         with:
           name: RekaPack
           path: pack/*.zip
-  # A version tag such as v1.0.0, or a release created with one, gets the pack.
+  # A version tag such as v1.0.0, or a release created with one, gets the pack and the plugin alone.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: vst3
